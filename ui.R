@@ -125,6 +125,7 @@ ui <- fluidPage(
                           uiOutput("select_test_type_ui"),
                           uiOutput("chemical_name_ui"),
                           uiOutput("conc_unit_ui"),
+                          
                           ###### For algae (TG201)
                           conditionalPanel(
                             condition = "input.test_type == 'TG201'",
@@ -278,6 +279,24 @@ ui <- fluidPage(
                             uiOutput("tg249_select_hypothesis_ui"),
                           ),
                           
+                          ###### For Ceriodaphnia dubia (cerio)
+                          conditionalPanel(
+                            condition = "input.test_type == 'cerio'",
+                            tags$style(HTML('#bgdose_help1 {margin-top: 26px}')),
+                            br(),
+                            uiOutput("cerio_example_file_ui"),br(),
+                            uiOutput("cerio_input_file_ui"),
+                            br(), 
+                            uiOutput("cerio_select_model_mortality_ui"),
+                            br(),
+                            uiOutput("cerio_select_model_reproduction_ui"),
+                            br(),
+                            uiOutput("cerio_determine_ecx_ui"),
+                            tags$style(HTML('#bgdose_help1 {margin-top: 26px}')),
+                            br(),
+                            uiOutput("cerio_select_hypothesis_ui"),
+                          ),
+                                                    
                           fixedRow(
                             column(12, align="center",
                                    actionButton("buttonRunStep1", "Run", icon = icon("file-import"), style='font-size:200%')

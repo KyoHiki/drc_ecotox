@@ -28,6 +28,8 @@ server <- function(input, output, session) {
   inmodel_235 <- reactive({input$model_TG235})
   inmodel_236 <- reactive({input$model_TG236})
   inmodel_249 <- reactive({input$model_TG249})
+  inmodel_cerio_reproduction <- reactive({input$model_cerio_reproduction})
+  inmodel_cerio_mortality <- reactive({input$model_cerio_mortality})
   
   validateFile <- function(filename){
     extFile <- tools::file_ext(filename)
@@ -78,6 +80,11 @@ server <- function(input, output, session) {
         validateFile(input$datafile_TG249)
         ff <- input$datafile_TG249
         read.csv(file=ff$datapath, header=TRUE)
+      }  else if(intest_type() == 'cerio') {
+        req(input$datafile_cerio)
+        validateFile(input$datafile_cerio)
+        ff <- input$datafile_cerio
+        read.csv(file=ff$datapath, header=TRUE)
       }
   })
   
@@ -100,7 +107,8 @@ server <- function(input, output, session) {
                             "Lemna: TG221" = "TG221",
                             "Chironomus: TG235" = "TG235",
                             "Fish embryo: TG236" = "TG236",
-                            "Fish cell: TG249" = "TG249"),
+                            "Fish cell: TG249" = "TG249",
+                            "Ceriodaphnia: chronic" = "cerio"),
                 selected = "TG201")
   })
   
@@ -426,6 +434,60 @@ server <- function(input, output, session) {
   })
   
   
+  output$cerio_input_file_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    fileInput('datafile_cerio',
+              i18n$translate("Select an input file"),
+              accept = c('.csv'))
+  })
+  output$cerio_example_file_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    h5(
+      i18n$translate("You can download a template file: "),
+      a("here", href = "CeriodaphniaData_sample.csv", TARGET = "_blank", style="text-decoration:underline;", download = 'CeriodaphniaData_sample.csv'),
+      style = "font-size:23px;"
+    )
+  })
+  output$cerio_select_model_reproduction_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    radioButtons('model_cerio_reproduction',
+                 i18n$translate("Select fitting model for reproduction"),
+                 choices = c('log-logistic 3 parameters' = 'll3',
+                             'log-logistic 4 parameters' = 'll4'),
+                 selected = 'll3')
+  })
+  output$cerio_select_model_mortality_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    radioButtons('model_cerio_mortality',
+                 i18n$translate("Select fitting model for mortality"),
+                 choices = c('log-logistic 2 parameters' = 'll2',
+                             'log-logistic 3 parameters' = 'll3',
+                             'log-logistic 4 parameters' = 'll4'),
+                 selected = 'll2')
+  })
+  output$cerio_determine_ecx_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    numericInput("ecx_cerio",
+                 i18n$translate("Determine effect concentration X%"),
+                 value = 50, min=0, max=100)
+  })
+  output$cerio_select_hypothesis_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    radioButtons('test_method_cerio',
+                 i18n$translate("Select hypothesis testing method for reproduction"),
+                 choices = c("Dunnett's test" = 'Dunnett',
+                             "Steel's test" = 'Steel'),
+                 selected = 'Dunnett')
+  })
+  output$cerio_bartlett_note_ui <- renderUI({
+    i18n$set_translation_language(lang())
+    h5(i18n$translate("You can see the bartlett's test result for homogenity of variance, and then select testing method."))
+  })
+  
+  
+  
+  
+  
   output$download_title <- renderUI({
     i18n$set_translation_language(lang())
     HTML(paste0("<font face=verdana size=5 color=#009E73><b>",
@@ -686,7 +748,43 @@ server <- function(input, output, session) {
       fit <- list(fit1 = fit1, fit2 = fit2, fit3=fit3)
       return(fit)
     }
-  })
+    else if(intest_type() == 'cerio') {
+      if(inmodel_cerio_reproduction() == 'll3' & inmodel_cerio_mortality() == 'll2' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.2(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.3(), type="Poisson")
+      }
+      else if(inmodel_cerio_reproduction() == 'll4' & inmodel_cerio_mortality() == 'll2' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.2(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.4(), type="Poisson")
+      }
+      else if(inmodel_cerio_reproduction() == 'll3' & inmodel_cerio_mortality() == 'll3' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.3(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.3(), type="Poisson")
+      }
+      else if(inmodel_cerio_reproduction() == 'll4' & inmodel_cerio_mortality() == 'll3' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.3(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.4(), type="Poisson")
+      }
+      else if(inmodel_cerio_reproduction() == 'll3' & inmodel_cerio_mortality() == 'll4' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.4(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.3(), type="Poisson")
+      }
+      else if(inmodel_cerio_reproduction() == 'll4' & inmodel_cerio_mortality() == 'll4' ) {
+        fit1 <- drm( SURV/TOTAL ~ CONC, weights=TOTAL, data = filedata() %>%
+                       group_by(CONC) %>% summarize(SURV= sum(SURV), TOTAL=n() ) , fct = LL.4(), type="binomial") 
+        fit2 <- drm( FERT ~ CONC, data = filedata(), fct=LL.4(), type="Poisson")
+      }
+      fit <- list(fit1 = fit1, fit2 = fit2)
+      return(fit)
+    }
+    return(fit)
+    }
+  )
   
   
   
@@ -794,6 +892,18 @@ server <- function(input, output, session) {
       colnames(drc_df3) <- c(paste0('EC',XX), 'Standard Error', 'Lower 95%CI', 'Upper 95%CI','Slope')
       drc_df <- rbind(drc_df1,drc_df2, drc_df3)
       rownames(drc_df) <- c('alamarBlue','CFDA-AM','Neutral Red')
+    }
+    else if(intest_type() == 'cerio') {
+      fit <- fitmodel()
+      fit1 <- fit$fit1
+      fit2 <- fit$fit2
+      XX <- input$ecx_cerio
+      drc_df1 <- data.frame(ED(fit1, c(XX),interval = "delta",display=FALSE), "Slope"=coefficients(fit1)[[1]]) 
+      drc_df2 <- data.frame(ED(fit2, c(XX),interval = "delta",display=FALSE), "Slope"=coefficients(fit2)[[1]])
+      colnames(drc_df1) <- c(paste0('EC',XX), 'Standard Error', 'Lower 95%CI', 'Upper 95%CI','Slope')
+      colnames(drc_df2) <- c(paste0('EC',XX), 'Standard Error', 'Lower 95%CI', 'Upper 95%CI','Slope')
+      drc_df <- rbind(drc_df1,drc_df2)
+      rownames(drc_df) <- c('Mortality','Number of neonates')
     }
     drc_df
     }
@@ -910,6 +1020,16 @@ server <- function(input, output, session) {
            ylim=c(0,1), lty="solid", col="#D55E00",cex=2,cex.axis =2, cex.lab=2)
       legend("bottomleft",inset=0.05, legend = c("alamarBlue","CFDA-AM","Neutral Red"), col = c("#0072B2","#009E73","#D55E00"), lty = c("solid","dotted","solid"),cex=2)
     }
+    else if(intest_type() == 'cerio') {
+      fit <- fitmodel()
+      fit1 <- fit$fit1
+      fit2 <- fit$fit2
+      par(mar=c(5,5,2,2), mfrow=c(2,1),mgp=c(2.5, 0.7, 0))
+      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Survival rate",
+           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
+      plot(fit2, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Number of neonates",
+           lty="dotted",cex=2,cex.axis =2, cex.lab=2)
+    }
     })
 
   
@@ -928,6 +1048,7 @@ server <- function(input, output, session) {
    inmethod_235 <- reactive({input$test_method_TG235})
    inmethod_236 <- reactive({input$test_method_TG236})
    inmethod_249 <- reactive({input$test_method_TG249})
+   inmethod_cerio <- reactive({input$test_method_cerio})
     
    # function of Steel's test, taken from https://www.trifields.jp/introducing-steel-in-r-1637
    steel.test <- function(x, ...) UseMethod("steel.test")
@@ -1288,7 +1409,26 @@ steel.test.formula <-
             list("Dunnett's test for alamarBlue" = Res1,"Dunnett's test for CFDA-FA" = Res2,
                  "Dunnett's test for Neutral Red" = Res3 )
             }
-          }
+      }
+      else if(intest_type() == "cerio") {
+        data=filedata()
+        data$CONC <- as.factor(data$CONC)
+        Res_variance <- bartlett.test(FERT~CONC, data=data)
+        Note<- c("If p < 0.05, the assumption that variances are equal across groups is rejected. Steel's test is recommended")
+        if ( inmethod_cerio() =="Dunnett"){
+          data_raw=filedata()
+          data_raw$CONC <- as.factor(data_raw$CONC)
+          fit <- aov( FERT ~ CONC, data = data_raw  )
+          Res2 <- summary (glht (fit, linfct=mcp (CONC="Dunnett"), alternative="less")) 
+        } else if ( inmethod_cerio() =="Steel"){
+          data_raw=filedata()
+          data_raw$CONC <- as.factor(data_raw$CONC)
+          Res2 <- steel.test(FERT ~ CONC, data = data_raw, control = "0",alternative="less") %>%
+            mutate(Asterisk = ifelse(p.value<0.05,ifelse(p.value>0.01,"*","**"),"" ))        
+          
+        }
+        list("Bartlett's test for reproduction" = Res_variance, "Note for Bartlett's test"=Note, "Reproduction for Dunnett's or Steel's test" = Res2 )
+      }
         })
     
     output$test_result <- renderPrint({

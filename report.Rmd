@@ -27,6 +27,8 @@ if(input$test_type == 'TG201'){
   print("Test No. 236: Fish Embryo Acute Toxicity (FET) Test")
 }  else if(input$test_type == 'TG249') {
   print("Test No. 249: Fish Cell Line Acute Toxicity")
+}  else if(input$test_type == 'cerio') {
+  print("Ceriodaphnia dubia: Chronic Test")
 }
 print(paste("Test chemical:",input$chemical))
 ```
@@ -99,6 +101,19 @@ dplyr::select(CONC,	TOTAL_mean,	TOTAL_sd, DEAD_mean,DEAD_sd,EMERGED_mean,EMERGED
    pivot_wider(names_from=DYE,values_from=c(Mean,SD)) %>% mutate_at(vars(CONC),as.integer) %>% arrange(CONC) %>% ungroup() %>%
    mutate(CONC=ifelse(CONC=="-1","Cellfree",CONC)) %>% mutate_at(vars(-CONC),round)
   knitr::kable( summary_data ) 
+}else if(input$test_type == 'TG218') {
+  summary_data <- filedata() %>%
+  group_by(CONC) %>% 
+  summarize_at(vars(-BEAKER),.funs= c(mean,sd)) %>%
+  rename(TOTAL_mean = TOTAL_fn1, TOTAL_sd =TOTAL_fn2, DEAD_mean = DEAD_fn1, DEAD_sd = DEAD_fn2, EMERGED_mean = EMERGED_fn1, EMERGED_sd = EMERGED_fn2,  DEVELOPMENT_mean = DEVELOPMENT_fn1, DEVELOPMENT_sd = DEVELOPMENT_fn2 ) %>%
+dplyr::select(CONC,	TOTAL_mean,	TOTAL_sd, DEAD_mean,DEAD_sd,EMERGED_mean,EMERGED_sd,DEVELOPMENT_mean,	DEVELOPMENT_sd)
+  knitr::kable( round(summary_data,2) )
+} else if (input$test_type == 'cerio'){
+  summary_data <- filedata() %>%
+  group_by(CONC) %>% 
+  summarize_at(vars(-BEAKER),.funs= c(mean,sd)) %>%
+  rename(FERT_mean = FERT_fn1, FERT_sd = FERT_fn2,  SURV_mean = SURV_fn1, SURV_sd = SURV_fn2 ) 
+  knitr::kable( round(summary_data,2) )
 }
 ```
 
@@ -181,10 +196,24 @@ if(input$test_type == 'TG201'){
   } else if (input$model_TG236 =='ll4'){
     print("Selected model: Log-logistic 4 parameters")
     }
-} else if(input$test_type == 'TG236'){
+} else if(input$test_type == 'TG249'){
   if(input$model_TG249 =='ll2'){
   print("Selected model: Log-logistic 2 parameters")
-    }
+  }
+} else if(input$test_type == 'cerio'){
+  if(input$model_cerio_mortality == 'll2' & input$model_cerio_reproduction == 'll3'  ) { 
+  print("Selected model: Log-logistic 2 parameters for mortality, log-logistic 3 parameters for reproduction")
+  } else if(input$model_cerio_mortality == 'll2' & input$model_cerio_reproduction == 'll4' ) {
+    print("Selected model: Log-logistic 2 parameters for mortality, log-logistic 4 parameters for reproduction")
+  }else if(input$model_cerio_mortality == 'll3' & input$model_cerio_reproduction == 'll3' ) {
+    print("Selected model: Log-logistic 3 parameters for mortality, log-logistic 3 parameters for reproduction")
+  } else if(input$model_cerio_mortality == 'll3' & input$model_cerio_reproduction == 'll4' ) {
+    print("Selected model: Log-logistic 3 parameters for mortality, log-logistic 4 parameters for reproduction")
+  }else if(input$model_cerio_mortality == 'll4' & input$model_cerio_reproduction == 'll3' ) {
+    print("Selected model: Log-logistic 4 parameters for mortality, log-logistic 3 parameters for reproduction")
+  }   else if(input$model_cerio_mortality == 'll4' & input$model_cerio_reproduction == 'll4' ) {
+    print("Selected model: Log-logistic 4 parameters for mortality, log-logistic 4 parameters for reproduction")
+  }
 }
 fitmodel()
 knitr::kable( round(ECx(),2) )
@@ -291,7 +320,18 @@ knitr::kable( round(ECx(),2) )
       plot(fit3, log="x", broken=TRUE, xlab="", ylab="", main="",
            ylim=c(0,1), lty="solid", col="#D55E00",cex=2,cex.axis =2, cex.lab=2)
       legend("bottomleft",inset=0.05, legend = c("almarBlue","CFDA-AM","Neutral Red"), col = c("#0072B2","#009E73","#D55E00"), lty = c("solid","dotted","solid"),cex=1.1)
-    }
+    } else if(intest_type() == 'cerio') {
+      fit <- fitmodel()
+      fit1 <- fit$fit1
+      fit2 <- fit$fit2
+#　　 par(mar=c(5,8,2,2), mfrow=c(3,1),mgp=c(3, 1, 0) )
+      knitr::opts_chunk$set(fig.width=6, fig.height=13) 
+      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Mortality",
+           ylim=c(0,1),lty="dotted",cex=2,cex.axis =1.2, cex.lab=1.2)
+      plot(fit2, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Number of neonates",
+           lty="dotted",cex=2,cex.axis =1.2, cex.lab=1.2)
+
+       }
 ```
 
 ## 4. Hypothesis testing
@@ -350,6 +390,15 @@ if(input$test_type == 'TG201'){
       print("CEll viability: analyzed by Dunnett's test")
       print("fit3 <- aov( FLUORESCENCE ~ CONC, data = NeutralRed  )")
       print( 'Res1 <- summary (glht (fit3, linfct=mcp (CONC="Dunnett"), alternative="less"))') 
+    } else if(input$test_type == 'cerio'){
+        if(input$test_method_cerio=='Dunnett'){
+          print("Reproduction: analyzed by Dunnett's test")
+          print("summary (glht (fit, linfct=mcp (CONC='Dunnett'), alternative='less'))")
+        } else if(input$test_method_cerio=='Steel'){
+          print("Reproduction: analyzed by Steel's test")
+          print('steel.test(FERT ~ CONC, data = growth_df, control = "0", alternative="less")')
+          print("Steel's test: 'https://www.trifields.jp/introducing-steel-in-r-1637'")
+          }
 }
 TestResult()
 ```

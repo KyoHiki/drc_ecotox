@@ -309,7 +309,27 @@ ui <- fluidPage(
                           DT::dataTableOutput('rawdata'),
                           br(),
                           tableOutput('drc_result'),
-                          withSpinner(plotOutput('drc_plot', width = "100%", height = "850px"), type = 4, color = '#009E73'),
+                          tags$details(
+                            tags$summary("Plot settings / 図の設定"),
+                            fluidRow(
+                              column(4,
+                                numericInput("plot_text_size", "Text size / 文字サイズ (pt)", 14, min = 6, max = 36),
+                                numericInput("plot_width", "Width / 図の幅 (px)", 900, min = 400, max = 2400, step = 50),
+                                numericInput("plot_height", "Height / 図の高さ (px)", 700, min = 300, max = 2400, step = 50)),
+                              column(4,
+                                checkboxInput("plot_ci", "Confidence interval / 信頼区間", TRUE),
+                                selectInput("plot_ci_level", "Confidence level / 信頼水準", c("90%" = 0.9, "95%" = 0.95, "99%" = 0.99), selected = 0.95),
+                                sliderInput("plot_ci_alpha", "CI opacity / 信頼区間の濃さ", min = 0.05, max = 0.6, value = 0.2, step = 0.05),
+                                checkboxInput("plot_log_x", "Log concentration axis / 濃度軸を対数表示", TRUE)),
+                              column(4,
+                                checkboxInput("plot_points", "Show observations / 観測値を表示", TRUE),
+                                sliderInput("plot_point_size", "Point size / 点のサイズ", min = 0.5, max = 6, value = 2.5, step = 0.5),
+                                sliderInput("plot_line_width", "Line width / 線の太さ", min = 0.2, max = 3, value = 0.8, step = 0.2),
+                                selectInput("plot_legend", "Legend / 凡例", c("Bottom / 下" = "bottom", "Right / 右" = "right", "None / なし" = "none"))))
+                          ),
+                          div(style = "overflow-x: auto;", uiOutput("drc_plot_ui")),
+                          selectInput("plot_format", "Figure format / 図の保存形式", c("PNG", "PDF", "SVG")),
+                          downloadButton("DownloadPlot", "Download figure / 図を保存"),
                           br(),
                           withSpinner(verbatimTextOutput("test_result")),
                           br()

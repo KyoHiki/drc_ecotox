@@ -1,3 +1,5 @@
+source("R/dose_response_plot.R", local = TRUE)
+
 i18n <- Translator$new(translation_json_path = "inst/i18n/translation.json")
 i18n$set_translation_language("en")
 
@@ -916,125 +918,47 @@ server <- function(input, output, session) {
     
 
   
-  output$drc_plot <- renderPlot({
-    if(intest_type() == 'TG201') {
-      par(mar=c(5,8,2,2))
-      plot(fitmodel(), log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Growth rate (/d)",
-             cex=2,cex.axis =2, cex.lab=2)
-      }
-    else if(intest_type() == 'TG202') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      par(mar=c(5,8,2,2))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Immobility", 
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit2, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="#D55E00",cex=2,cex.axis =2, cex.lab=2)
-      legend("topleft",inset=0.05, legend = c("24 h","48 h"), col = c("black","#D55E00"), lty = c("dotted","solid"),cex=2)
+  # Snapshot the test type at Run, so changing the selector cannot relabel an old fit.
+  plot_test_type <- eventReactive(input$buttonRunStep1, input$test_type)
+  plot_number <- function(value, default, lower, upper) {
+    value <- suppressWarnings(as.numeric(value))
+    if (length(value) != 1L || !is.finite(value)) return(default)
+    max(lower, min(upper, value))
+  }
+  plot_dimensions <- reactive(list(
+    width = plot_number(input$plot_width, 900, 400, 2400),
+    height = plot_number(input$plot_height, 700, 300, 2400)))
+  plot_data <- reactive({
+    req(fitmodel(), plot_test_type())
+    ecotox_plot_data(fitmodel(), plot_test_type(), isTRUE(input$plot_ci),
+      plot_number(input$plot_ci_level, 0.95, 0.8, 0.999))
+  })
+  dose_response_plot <- reactive({
+    ecotox_ggplot(plot_data(), unit = input$conc_unit,
+      text_size = plot_number(input$plot_text_size, 14, 6, 36),
+      point_size = plot_number(input$plot_point_size, 2.5, 0.5, 6),
+      line_width = plot_number(input$plot_line_width, 0.8, 0.2, 3),
+      show_ci = isTRUE(input$plot_ci),
+      ci_alpha = plot_number(input$plot_ci_alpha, 0.2, 0.05, 0.6),
+      show_points = isTRUE(input$plot_points), log_x = isTRUE(input$plot_log_x),
+      legend_position = if (is.null(input$plot_legend)) "bottom" else input$plot_legend)
+  })
+  output$drc_plot_ui <- renderUI({
+    size <- plot_dimensions()
+    withSpinner(plotOutput("drc_plot", width = paste0(size$width, "px"),
+      height = paste0(size$height, "px")), type = 4, color = "#009E73")
+  })
+  output$drc_plot <- renderPlot({ print(dose_response_plot()) }, res = 96)
+  output$DownloadPlot <- downloadHandler(
+    filename = function() paste0("dose-response.", tolower(input$plot_format)),
+    content = function(file) {
+      size <- plot_dimensions()
+      device <- switch(input$plot_format, PNG = "png", PDF = grDevices::pdf, SVG = grDevices::svg)
+      ggplot2::ggsave(file, plot = dose_response_plot(), device = device,
+        width = size$width / 96, height = size$height / 96, units = "in", dpi = 300, bg = "white")
     }
-    else if(intest_type() == 'TG203') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      fit3 <- fit$fit3
-      fit4 <- fit$fit4
-      par(mar=c(5,8,2,2))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Mortality", 
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit2, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="#0072B2",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit3, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), lty="dotted", col="tomato",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit4, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="black",cex=2,cex.axis =2, cex.lab=2,lwd=1.3)
-      legend("topleft",inset=0.05, legend = c("24 h","48 h","72 h","96 h"), col = c("black","#0072B2","tomato","black"), lty = c("dotted","solid","dotted","solid"),cex=2)
-    }
-      else if(intest_type() == 'TG218') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      fit3 <- fit$fit3
-      par(mar=c(5,5,2,2), mfrow=c(3,1),mgp=c(2.5, 0.7, 0))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Mortality",
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      plot(fit2, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Emergence ratio",
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      plot(fit3, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Development rate",
-           lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      }
-    else if(intest_type() == 'TG221') {
-      par(mar=c(5,8,2,2))
-      plot(fitmodel(), log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Growth rate (/d)",
-           cex=2,cex.axis =2, cex.lab=2)
-    }
-      else if(intest_type() == 'TG235') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      par(mar=c(5,8,2,2))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Immobility",
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit2, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="#D55E00",cex=2,cex.axis =2, cex.lab=2)
-      legend("topleft",inset=0.05, legend = c("24 h","48 h"), col = c("black","#D55E00"), lty = c("dotted","solid"),cex=2)
-    }
-      else if(intest_type() == 'TG236') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      fit3 <- fit$fit3
-      fit4 <- fit$fit4
-      par(mar=c(5,8,2,2))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Mortality", 
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit2, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="#0072B2",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit3, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), lty="dotted", col="tomato",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit4, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), col="black",cex=2,cex.axis =2, cex.lab=2,lwd=1.3)
-      legend("topleft",inset=0.05, legend = c("24 h","48 h","72 h","96 h"), col = c("black","#0072B2","tomato","black"), lty = c("dotted","solid","dotted","solid"),cex=2)
-    }
-    else if(intest_type() == 'TG249') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      fit3 <- fit$fit3
-      par(mar=c(5,8,2,2))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Cell viability", 
-           ylim=c(0,1),lty="solid",col="#0072B2",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit2, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), lty="dotted",col="#009E73",cex=2,cex.axis =2, cex.lab=2)
-      par(new=TRUE)
-      plot(fit3, log="x", broken=TRUE, xlab="", ylab="", main="",
-           ylim=c(0,1), lty="solid", col="#D55E00",cex=2,cex.axis =2, cex.lab=2)
-      legend("bottomleft",inset=0.05, legend = c("alamarBlue","CFDA-AM","Neutral Red"), col = c("#0072B2","#009E73","#D55E00"), lty = c("solid","dotted","solid"),cex=2)
-    }
-    else if(intest_type() == 'cerio') {
-      fit <- fitmodel()
-      fit1 <- fit$fit1
-      fit2 <- fit$fit2
-      par(mar=c(5,5,2,2), mfrow=c(2,1),mgp=c(2.5, 0.7, 0))
-      plot(fit1, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Survival rate",
-           ylim=c(0,1),lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-      plot(fit2, log="x", broken=TRUE, xlab=paste0("Concentration (", input$conc_unit, ")"), ylab="Number of neonates",
-           lty="dotted",cex=2,cex.axis =2, cex.lab=2)
-    }
-    })
+  )
 
-  
-  
-  
   ####################################################################################
   #######  hypothesis testing ########################################################
   ####################################################################################

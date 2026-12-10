@@ -28,4 +28,5 @@ runGitHub("KyoHiki/drc_ecotox")
 
     
 # How to use 2: through Cloud server
+Access: # How to use 2: through Cloud server
 Access: https://nies-ecotox.shinyapps.io/Shiny_io/
